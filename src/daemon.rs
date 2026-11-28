@@ -545,7 +545,7 @@ mod tests {
             let args = String::new();
             initialize_daemon(
                 args,
-                Some("./test_configs/test_config2.txt".to_string()),
+                Some("./test_configs/test_hyprlang.conf".to_string()),
                 Some("/tmp/hyprscratch_test.sock"),
             );
         });

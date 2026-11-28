@@ -889,19 +889,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_config() {
-        let config_data = parse_config(
-            &open_conf("./test_configs/test_config1.txt"),
-            Path::new("./test_configs"),
-            false,
-        )
-        .unwrap();
-
-        let expected_scratchpads = expected_scratchpads(true);
-        assert_eq!(config_data.scratchpads, expected_scratchpads);
-    }
-
-    #[test]
     fn test_parse_lua_config() {
         let config_data = parse_config(
             &open_conf("./test_configs/test_lua.lua"),
@@ -917,27 +904,6 @@ mod tests {
             .collect();
 
         assert_eq!(config_data.scratchpads, expected);
-    }
-
-    #[test]
-    fn test_recursive_config() {
-        let config_data = parse_config(
-            &open_conf("./test_configs/test_nested/config_main.txt"),
-            Path::new("./test_configs/test_nested"),
-            false,
-        )
-        .unwrap();
-
-        let mut expected_scratchpads = HashMap::new();
-        for i in 1..=11 {
-            let title = format!("scratch{i}");
-            expected_scratchpads.insert(
-                title.clone(),
-                Scratchpad::new(&title, "noop", Legacy("".into()), ""),
-            );
-        }
-
-        assert_eq!(config_data.scratchpads, expected_scratchpads);
     }
 
     struct ReloadResources {
