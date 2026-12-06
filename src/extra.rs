@@ -295,6 +295,7 @@ fn run_basic_menu(socket: Option<&str>, list: &str, action: &str) -> Result<()> 
 pub fn menu(socket: Option<&str>, mode: &str, action: &str) -> Result<()> {
     let mut stream = UnixStream::connect(socket.unwrap_or(DEFAULT_SOCKET))?;
     stream.write_all("menu?".as_bytes())?;
+    stream.shutdown(std::net::Shutdown::Write)?;
     let list = read_into_string(&mut stream)?;
 
     let action = if action.is_empty() {

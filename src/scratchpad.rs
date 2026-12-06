@@ -168,7 +168,7 @@ impl Scratchpad {
         Scratchpad {
             title: title.into(),
             command: command.into(),
-            rules: rules,
+            rules,
             options: ScratchpadOptions::new(options),
         }
     }

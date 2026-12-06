@@ -147,7 +147,7 @@ fn exec_cli_command(command: &str, cli_args: CLIArgs) -> Result<()> {
         "logs" => print_logs(false),
         "help" => Ok(print_help()),
         "version" => Ok(println!("hyprscratch v{}", env!("CARGO_PKG_VERSION"))),
-        "reload" => send_request(sock, "reload", &cli_args.config_path().unwrap_or_default()),
+        "reload" => send_request(sock, "reload", cli_args.config_path().unwrap_or_default()),
         _ => Ok(()),
     }
 }

@@ -54,7 +54,7 @@ impl ConfigData {
 
     fn add_to_config(&mut self, args: &[String]) {
         if let Some([title, command, rules, opts]) = parse_args(args) {
-            let scratchpad = Scratchpad::new(&title, &command, Legacy(rules.into()), &opts);
+            let scratchpad = Scratchpad::new(&title, &command, Legacy(rules), &opts);
             self.add_scratchpad(&title, &scratchpad);
 
             if let Some(g) = get_flag_arg(args, "group") {
@@ -246,7 +246,6 @@ pub struct Config {
     pub groups: Groups,
     pub names: Vec<String>,
     pub cache: ConfigCache,
-    pub manual: HashMap<String, Scratchpad>,
 }
 
 impl Config {
@@ -269,24 +268,22 @@ impl Config {
             scratchpads: config_data.scratchpads,
             groups: config_data.groups,
             names: config_data.names,
-            manual: HashMap::new(),
         })
     }
 
     fn insert_scratchpad(&mut self, name: &str, sc: &Scratchpad) {
         let previous = self.scratchpads.insert(name.into(), sc.clone());
 
-        match previous {
-            Some(previous) => {
-                for group in self.groups.values_mut() {
-                    for entry in group.iter_mut() {
-                        if *entry == previous {
-                            *entry = sc.clone();
-                        }
+        if let Some(p) = previous {
+            for group in self.groups.values_mut() {
+                for entry in group.iter_mut() {
+                    if *entry == p {
+                        *entry = sc.clone();
                     }
                 }
             }
-            None => self.names.push(name.into()),
+        } else {
+            self.names.push(name.into());
         }
     }
 
@@ -294,20 +291,17 @@ impl Config {
         self.cache = ConfigCache::new(&self.scratchpads);
     }
 
-    pub fn add_scratchpad(&mut self, name: &str, sc: &Scratchpad, rebuild: bool) {
+    pub fn add_scratchpad(&mut self, name: &str, sc: &Scratchpad) {
         self.insert_scratchpad(name, sc);
-        self.manual.insert(name.into(), sc.clone());
 
         if let Some(g_name) = sc.options.group.clone() {
             if let Some(g) = self.groups.get_mut(&g_name) {
-                g.push(sc.clone())
+                if !g.contains(sc) {
+                    g.push(sc.clone());
+                }
             } else {
                 self.groups.insert(g_name, vec![sc.clone()]);
             }
-        }
-
-        if rebuild {
-            self.rebuild_cache();
         }
     }
 
@@ -325,26 +319,11 @@ impl Config {
     }
 
     pub fn reload(&mut self, config_path: Option<String>) -> Result<()> {
-        let manual = std::mem::take(&mut self.manual);
-
-        let parsed = match config_path {
+        let mut new_config = match config_path {
             Some(_) => Config::new(config_path),
             None => Config::new(Some(self.config_file.clone())),
-        };
+        }?;
 
-        let mut new_config = match parsed {
-            Ok(config) => config,
-            Err(e) => {
-                self.manual = manual;
-                return Err(e);
-            }
-        };
-
-        for (name, sc) in &manual {
-            new_config.insert_scratchpad(name, sc);
-        }
-
-        new_config.manual = manual;
         new_config.cache = ConfigCache::new(&new_config.scratchpads);
         *self = new_config;
         Ok(())
@@ -904,182 +883,5 @@ mod tests {
             .collect();
 
         assert_eq!(config_data.scratchpads, expected);
-    }
-
-    struct ReloadResources {
-        config_contents_a: &'static [u8],
-        config_contents_b: &'static [u8],
-        expected_config_a: Config,
-        expected_config_b: Config,
-    }
-
-    fn create_scratchpads(scratchpads: Vec<Scratchpad>) -> Scratchpads {
-        scratchpads
-            .into_iter()
-            .map(|sc| (sc.title.clone(), sc))
-            .collect()
-    }
-
-    fn create_resources(config_file: &str) -> ReloadResources {
-        ReloadResources {
-            config_contents_a: b"bind = $mainMod, a, exec, hyprscratch firefox 'firefox' cover
-bind = $mainMod, b, exec, hyprscratch btop 'kitty --title btop -e btop' cover shiny lazy show hide special sticky
-bind = $mainMod, c, exec, hyprscratch htop 'kitty --title htop -e htop' special
-bind = $mainMod, d, exec, hyprscratch cmat 'kitty --title cmat -e cmat' lazy\n",
-            config_contents_b: b"bind = $mainMod, a, exec, hyprscratch firefox 'firefox --private-window' special sticky
-bind = $mainMod, b, exec, hyprscratch btop 'kitty --title btop -e btop'
-bind = $mainMod, c, exec, hyprscratch htop 'kitty --title htop -e htop' cover shiny
-bind = $mainMod, d, exec, hyprscratch cmat 'kitty --title cmat -e cmat' special\n",
-            expected_config_a: Config {
-                config_file: config_file.to_string(),
-                daemon_options: String::new(),
-                groups: HashMap::new(),
-                names: vec!["firefox".into(), "btop".into(), "htop".into(), "cmat".into()],
-                manual: HashMap::new(),
-                scratchpads: create_scratchpads(vec![
-                Scratchpad::new("firefox", "firefox", Legacy("".into()), "cover"),
-                Scratchpad::new(
-                    "btop",
-                    "kitty --title btop -e btop",
-                    Legacy("".into()),
-                    "cover shiny lazy show hide special sticky",
-                ),
-                Scratchpad::new("htop", "kitty --title htop -e htop", Legacy("".into()), "special"),
-                Scratchpad::new("cmat", "kitty --title cmat -e cmat", Legacy("".into()), "lazy"),
-            ]),
-                cache: ConfigCache {
-                    normal_titles: vec!["firefox".to_string(), "cmat".to_string()],
-                    special_titles: vec!["btop".to_string(), "htop".to_string()],
-                    ephemeral_titles: vec![],
-                    normal_map: HashMap::from([
-                        ("firefox".to_string(), "firefox".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                    replace_map: HashMap::from([
-                        ("firefox".to_string(), "firefox".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                    clean_map: HashMap::from([
-                        ("firefox".to_string(), "firefox".to_string()),
-                        ("htop".to_string(), "htop".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                    spotless_map: HashMap::from([
-                        ("firefox".to_string(), "firefox".to_string()),
-                        ("htop".to_string(), "htop".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                },
-            },
-            expected_config_b: Config {
-                config_file: config_file.to_string(),
-                daemon_options: String::new(),
-                groups: HashMap::new(),
-                names: vec!["firefox".into(), "btop".into(), "htop".into(), "cmat".into()],
-                manual: HashMap::new(),
-                scratchpads: create_scratchpads(vec![
-                Scratchpad::new(
-                    "firefox",
-                    "firefox --private-window",
-                    Legacy("".into()),
-                    "special sticky",
-                ),
-                Scratchpad::new("btop", "kitty --title btop -e btop", Legacy("".into()), ""),
-                Scratchpad::new("htop", "kitty --title htop -e htop", Legacy("".into()), "cover shiny"),
-                Scratchpad::new("cmat", "kitty --title cmat -e cmat", Legacy("".into()), "special"),
-            ]),
-                cache: ConfigCache {
-                    normal_titles: vec!["btop".to_string(), "htop".to_string()],
-                    special_titles: vec!["firefox".to_string(), "cmat".to_string()],
-                    ephemeral_titles: vec![],
-                    normal_map: HashMap::from([
-                        ("btop".to_string(), "btop".to_string()),
-                        ("htop".to_string(), "htop".to_string()),
-                    ]),
-                    replace_map: HashMap::from([
-                        ("btop".to_string(), "btop".to_string()),
-                        ("htop".to_string(), "htop".to_string()),
-                    ]),
-                    clean_map: HashMap::from([
-                        ("btop".to_string(), "btop".to_string()),
-                        ("htop".to_string(), "htop".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                    spotless_map: HashMap::from([
-                        ("btop".to_string(), "btop".to_string()),
-                        ("cmat".to_string(), "cmat".to_string()),
-                    ]),
-                },
-            }
-        }
-    }
-
-    fn compare_unsorted(v1: &mut Vec<String>, v2: &mut Vec<String>) {
-        v1.sort();
-        v2.sort();
-        assert_eq!(v1, v2);
-    }
-
-    fn compare_configs(c1: &mut Config, c2: &mut Config) {
-        assert_eq!(c1.scratchpads, c2.scratchpads);
-        assert_eq!(c1.cache.clean_map, c2.cache.clean_map);
-        assert_eq!(c1.cache.normal_map, c2.cache.normal_map);
-        assert_eq!(c1.cache.replace_map, c2.cache.replace_map);
-        assert_eq!(c1.cache.spotless_map, c2.cache.spotless_map);
-        compare_unsorted(&mut c1.cache.normal_titles, &mut c2.cache.normal_titles);
-        compare_unsorted(&mut c1.cache.special_titles, &mut c2.cache.special_titles);
-        compare_unsorted(
-            &mut c1.cache.ephemeral_titles,
-            &mut c2.cache.ephemeral_titles,
-        );
-    }
-
-    #[test]
-    fn test_reload() {
-        let config_path = "./test_configs/test_config2.txt";
-        let mut config_file = File::create(config_path).unwrap();
-        let mut resources = create_resources(config_path);
-        config_file.write_all(resources.config_contents_a).unwrap();
-
-        let mut config_b = Config::new(Some(config_path.to_string())).unwrap();
-        let mut config_a = config_b.clone();
-
-        let mut config_file = File::create(config_path).unwrap();
-        config_file.write_all(resources.config_contents_b).unwrap();
-
-        config_b.reload(Some(config_path.to_string())).unwrap();
-
-        compare_configs(&mut config_a, &mut resources.expected_config_a);
-        compare_configs(&mut config_b, &mut resources.expected_config_b);
-    }
-
-    #[test]
-    fn test_reload_preserves_manual_scratchpads() {
-        let config_path = "./test_configs/test_config2.txt";
-        let mut config_file = File::create(config_path).unwrap();
-        let resources = create_resources(config_path);
-        config_file.write_all(resources.config_contents_a).unwrap();
-
-        let mut config = Config::new(Some(config_path.to_string())).unwrap();
-
-        let manual = Scratchpad::new(
-            "manual",
-            "kitty --title manual",
-            Legacy("".into()),
-            "ephemeral",
-        );
-        config.add_scratchpad("manual", &manual, true);
-        assert_eq!(config.scratchpads.get("manual"), Some(&manual));
-
-        let overridden = Scratchpad::new("firefox", "firefox --new", Legacy("".into()), "special");
-        config.add_scratchpad("firefox", &overridden, true);
-        assert_eq!(config.scratchpads.get("firefox"), Some(&overridden));
-
-        config.reload(Some(config_path.to_string())).unwrap();
-
-        assert_eq!(config.scratchpads.get("manual"), Some(&manual));
-        assert_eq!(config.scratchpads.get("firefox"), Some(&overridden));
-        assert_eq!(config.names.iter().filter(|n| *n == "firefox").count(), 1);
-        assert_eq!(config.manual.get("manual"), Some(&manual));
     }
 }

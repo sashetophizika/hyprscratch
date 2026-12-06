@@ -237,7 +237,8 @@ fn handle_attach(data: RequestData) -> Result<()> {
     if let Some(client) = Client::get_active()? {
         let class = client.initial_class;
         let scratchpad = Scratchpad::new(&class, "", Lua("".into()), &data.msg);
-        data.config.add_scratchpad(&class, &scratchpad, true);
+        data.config.add_scratchpad(&class, &scratchpad);
+        data.config.rebuild_cache();
 
         make_workspaces_persistent(data.config)?;
     }
@@ -250,13 +251,9 @@ fn handle_manual(mut data: RequestData) -> Result<()> {
     data.state.update_prev_titles(args[0]);
 
     let [rules, command] = extract_rules(args[1]);
-    let mut scratchpad = Scratchpad::new(
-        args[0],
-        &command,
-        Legacy(rules.into()),
-        &args[2..].join(" "),
-    );
-    data.config.add_scratchpad(args[0], &scratchpad, true);
+    let mut scratchpad = Scratchpad::new(args[0], &command, Legacy(rules), &args[2..].join(" "));
+    data.config.add_scratchpad(args[0], &scratchpad);
+    data.config.rebuild_cache();
 
     make_workspaces_persistent(data.config)?;
 
@@ -325,7 +322,7 @@ fn handle_menu(stream: &mut UnixStream, data: RequestData) -> Result<()> {
 
 fn group_from_data(gr_data: &str) -> Option<(String, Vec<&str>)> {
     let Some((name, scratchpads)) = gr_data.split_once('\u{2C01}') else {
-        log(format!("Group has missing data"), Warn);
+        log("Group has missing data".into(), Warn);
         return None;
     };
 
@@ -371,12 +368,18 @@ fn scratchpad_from_data(sc_data: &str) -> Option<(String, Scratchpad)> {
 }
 
 fn handle_populate(data: RequestData) -> Result<()> {
-    let (sc_data, g_data) = data.msg.split_once('\u{2C03}').unwrap_log(file!(), line!());
+    let (sc_data, g_data) = match data.msg.split_once('\u{2C03}') {
+        Some(data) => data,
+        None => {
+            log("Populate recieved malformed data".into(), Warn);
+            return Ok(());
+        }
+    };
 
     if !sc_data.is_empty() {
         sc_data.split('\u{2C01}').for_each(|sc_data| {
             if let Some((name, sc)) = scratchpad_from_data(sc_data) {
-                data.config.add_scratchpad(&name, &sc, false);
+                data.config.add_scratchpad(&name, &sc);
             }
         });
     }

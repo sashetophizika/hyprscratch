@@ -81,7 +81,7 @@ pub fn get_flag_arg(args: &[String], flag: &str) -> Option<String> {
 pub fn dequote(s: &str) -> String {
     let tr = s.trim();
     if tr.len() <= 1 {
-        return String::new();
+        return tr.into();
     }
 
     match &tr[..1] {
@@ -403,7 +403,6 @@ mod tests {
             groups: HashMap::new(),
             names: Vec::new(),
             cache: ConfigCache::new(&HashMap::new()),
-            manual: HashMap::new(),
         };
 
         autospawn(&mut config).unwrap();
