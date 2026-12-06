@@ -1,5 +1,10 @@
 local M = {}
 
+local SEP_FIELD = "\u{2C00}"
+local SEP_SCRATCHPAD = "\u{2C01}"
+local SEP_GROUP = "\u{2C02}"
+local SEP_SECTION = "\u{2C03}"
+
 local config = {
     daemon = {},
     scratchpads = {},
@@ -9,6 +14,10 @@ local config = {
 }
 
 local function merge(base, override)
+    if type(base) ~= "table" or type(override) ~= "table" then
+        return {}
+    end
+
     local merged = {}
     for k, v in pairs(base or {}) do
         merged[k] = v
@@ -29,6 +38,11 @@ local function sort_keys(t)
 end
 
 local function table_to_string(t)
+    if type(t) ~= "table" then
+        print("[hyprscratch] rules are not a table")
+        return ""
+    end
+
     local parts = {}
     for k, v in pairs(t) do
         local key = type(k) == "string" and string.format("%q", k) or tostring(k)
@@ -46,6 +60,11 @@ local function table_to_string(t)
 end
 
 local function table_to_options(opts)
+    if type(opts) ~= "table" then
+        print("[hyprscratch] options are not a table")
+        return ""
+    end
+
     local options = ""
     local keys = {
         "pin",
@@ -85,7 +104,7 @@ local function payload(name, args)
         tostring(args["command"] or ""),
         table_to_string(merge(config.global_rules, args["rules"])),
         table_to_options(merge(config.global_options, args["options"])),
-    }, "\u{2C00}")
+    }, SEP_FIELD)
 end
 
 local function daemon_opts(opts)
@@ -101,7 +120,39 @@ local function daemon_opts(opts)
     return table.concat(args, " ")
 end
 
+local function validate_config(cfg)
+    if type(cfg) ~= "table" then
+        print("[hyprscratch] config is not a table")
+        return true
+    end
+    if cfg.daemon and type(cfg.daemon) ~= "table" then
+        print("[hyprscratch] daemon is not a table")
+        return true
+    end
+    if cfg.scratchpads and type(cfg.scratchpads) ~= "table" then
+        print("[hyprscratch] scratchpads are not a table")
+        return true
+    end
+    if cfg.groups and type(cfg.groups) ~= "table" then
+        print("[hyprscratch] groups are not a table")
+        return true
+    end
+    if cfg.global_rules and type(cfg.global_rules) ~= "table" then
+        print("[hyprscratch] global rules are not a table")
+        return true
+    end
+    if cfg.global_options and type(cfg.global_options) ~= "table" then
+        print("[hyprscratch] global options are not a table")
+        return true
+    end
+    return false
+end
+
 function M.setup(cfg)
+    if validate_config(cfg) then
+        return
+    end
+
     config.daemon = cfg.daemon or {}
     config.scratchpads = cfg.scratchpads or {}
     config.groups = cfg.groups or {}
@@ -123,7 +174,7 @@ local function reload()
     local groups = {}
     for _, name in ipairs(sort_keys(config.groups)) do
         local group_scratchpads = {}
-        for sc_name, sc in ipairs(config.groups[name]) do
+        for sc_name, sc in pairs(config.groups[name]) do
             if type(sc) == "string" then
                 table.insert(group_scratchpads, sc)
             elseif type(sc) == "table" then
@@ -131,12 +182,14 @@ local function reload()
                 table.insert(group_scratchpads, tostring(sc_name))
             end
         end
-        table.insert(groups, name .. "\u{2C01}" .. table.concat(group_scratchpads, "\u{2C00}"))
+        table.insert(groups,
+            name .. SEP_SCRATCHPAD .. table.concat(group_scratchpads, SEP_FIELD))
     end
 
-    local scratchpads_str = table.concat(scratchpads, "\u{2C01}")
-    local groups_str = table.concat(groups, "\u{2C02}")
-    hl.dispatch(hl.dsp.exec_cmd("hyprscratch populate " .. quote(scratchpads_str .. "\u{2C03}" .. groups_str)))
+    local scratchpads_str = table.concat(scratchpads, SEP_SCRATCHPAD)
+    local groups_str = table.concat(groups, SEP_GROUP)
+    hl.dispatch(hl.dsp.exec_cmd(
+        "hyprscratch populate " .. quote(scratchpads_str .. SEP_SECTION .. groups_str)))
 end
 
 M.toggle = function(name)
