@@ -46,7 +46,7 @@ Nix installation options can be found
 ## Usage
 
 ### Lua Helper File (Recommended)
-Install or update `hyprscratch.lua` which provides functions for easy configuration:
+Install or update `hyprscratch.lua` which provides the functions for configuration:
 
 ```bash
 hyprscratch install-lua
@@ -134,6 +134,21 @@ hl.bind("SUPER + T", hsc.toggle("term"))
 hl.bind("SUPER + B", hsc.toggle("btop"))
 hl.bind("SUPER + F", hsc.toggle("browser"))
 ```
+
+#### Lua Helper Functions
+A table of the functions exported from the helper file. Functions returning a dispatcher are intended to be used with bindings.
+
+| Function | Returns | Description |
+|---|---|---|
+| `setup(config)` | `nil` | Stores the Lua configuration. |
+| `toggle(name)` | dispatcher | Toggles the scratchpad or group with the given name. |
+| `show(name)` | dispatcher | Shows the scratchpad or group with the given name. |
+| `hide(name)` | dispatcher | Hides the scratchpad or group with the given name. |
+| `cycle([normal\|special])` | dispatcher | Cycles between scratchpads in alphabetical order. |
+| `previous([show\|hide])` | dispatcher | Toggles the last used inactive scratchpad. |
+| `hide_all()` | dispatcher | Hides all active scratchpads. |
+| `kill_all()` | dispatcher | Closes all scratchpad clients. |
+| `menu()` | dispatcher | Spawns a menu to trigger scratchpads. Uses `rofi`. |
 
 ### Optional Configuration File (Legacy)
 
@@ -231,28 +246,26 @@ and groups.
 
 * `init <daemon_options>`: manually start the daemon.
 
-* `install-lua [path]`: installs the lua helper file to `.config/hypr` or a specified file.
+* `install-lua [path]`: installs the lua helper file to `.config/hypr/` or a specified file.
 
-* `toggle <name>`: toggles the scratchpad with the given name.
+* `toggle <name>`: toggles the scratchpad or group with the given name.
 
-* `show <name>`: shows the scratchpad with the given name.
+* `show <name>`: shows the scratchpad or group with the given name.
 
-* `hide <name>`: hides the scratchpad with the given name.
+* `hide <name>`: hides the scratchpad or group with the given name.
 
 * `cycle [normal|special]`: cycles between scratchpads (optionally only normal
-or special ones) in the order they are defined in the configuration file.
-Lua-defined scratchpads are cycled alphabetically.
+or special ones) in alphabetical order.
 
-* `previous [show|hide]`: toggles the last used scratchpad that is not
-currently active.
+* `previous [show|hide]`: toggles the last used inactive scratchpad.
 
-* `hide-all`: hides all scratchpads, useful mostly when stacking multiple of them.
+* `hide-all`: hides all active scratchpads.
 
-* `kill-all`: closes all scratchpad clients that are open.
+* `kill-all`: closes all scratchpad clients.
 
 * `reload [config]`: re-parses the configuration file without restarting the daemon.
 
-* `menu [fzf|rofi] [show|hide]`: spawns a menu to search through and trigger
+* `menu [fzf|rofi] [show|hide]`: spawns a menu to trigger
 scratchpads (`rofi` for keybinds, `fzf` for cli).
 
 * `get-config`: prints out the parsed configuration.
@@ -260,19 +273,6 @@ scratchpads (`rofi` for keybinds, `fzf` for cli).
 * `kill`: kills the hyprscratch daemon.
 
 * `logs`: shows logs.
-
-### Lua Helper Functions
-
-```lua
-hsc.setup(config: table)
-hsc.toggle(name: string)
-hsc.show(name: string)
-hsc.hide(name: string)
-hsc.cycle([mode: string])
-hsc.previous([action: string])
-hsc.reload()
-hsc.hide_all()
-```
 
 ## Other Relevant Information
 
