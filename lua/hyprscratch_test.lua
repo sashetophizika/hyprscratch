@@ -2,8 +2,12 @@
 
 local HELPER = "./hyprscratch.lua"
 
+local CONFIG = ((arg[0] or ""):match("^(.*)/") or ".") ..
+    "/../test_configs/test_lua_setup.lua"
+
 local SEP_FIELD = "\u{2C00}"
 local SEP_SCRATCHPAD = "\u{2C01}"
+local SEP_GROUP = "\u{2C02}"
 local SEP_SECTION = "\u{2C03}"
 
 local cases = {}
@@ -64,6 +68,7 @@ local function new_env()
     }
 
     local helper = dofile(HELPER)
+    package.loaded["hyprscratch"] = helper
     return helper, calls
 end
 
@@ -86,6 +91,49 @@ end
 
 local function payload_fields(sc_section)
     return split(sc_section, SEP_FIELD)
+end
+
+local function unquote(s)
+    return (s:gsub("'\\''", "'"))
+end
+
+local function decode_populate(cmd)
+    local sc_section, gr_section = populate_sections(cmd)
+    local scratchpads, groups = {}, {}
+
+    if sc_section ~= "" then
+        for _, entry in ipairs(split(sc_section, SEP_SCRATCHPAD)) do
+            local f = payload_fields(entry)
+            scratchpads[unquote(f[1])] = {
+                title = unquote(f[2]),
+                command = unquote(f[3]),
+                rules = f[4],
+                options = unquote(f[5]),
+            }
+        end
+    end
+
+    if gr_section ~= "" then
+        for _, entry in ipairs(split(gr_section, SEP_GROUP)) do
+            local name, members = entry:match("^(.-)" .. SEP_SCRATCHPAD .. "(.*)$")
+            local list = split(members, SEP_FIELD)
+            for i, m in ipairs(list) do
+                list[i] = unquote(m)
+            end
+            groups[unquote(name)] = list
+        end
+    end
+
+    return scratchpads, groups
+end
+
+local function load(path)
+    local _, calls = new_env()
+    assert(loadfile(path))()
+    expect_eq(#calls.dispatched, 0, "dispatch before reload")
+    calls.handlers["config.reloaded"]()
+    expect_eq(#calls.dispatched, 1, "populate dispatch")
+    return calls.dispatched[1]
 end
 
 test("start handlers", function()
@@ -284,6 +332,41 @@ test("setup overwrite", function()
     local sc = populate_sections(calls.dispatched[1])
     expect_contains(sc, "b" .. SEP_FIELD .. "B", "second config kept")
     expect_not_contains(sc, "a" .. SEP_FIELD .. "A", "first config dropped")
+end)
+
+test("setup", function()
+    local sc, groups = decode_populate(load(CONFIG))
+
+    expect_eq(sc.btop.title, "btop", "btop title")
+    expect_eq(sc.btop.command, "kitty --title btop -e btop", "btop command")
+    expect_eq(sc.btop.rules, '{["size"] = "monitor_w*0.85 monitor_h*0.85"}', "btop rules")
+    expect_eq(sc.btop.options,
+        "cover persist sticky shiny lazy show hide poly tiled special ", "btop options")
+
+    expect_eq(sc.nautilus.title, "Loading…", "nautilus title")
+    expect_eq(sc.nautilus.command, "nautilus", "nautilus command")
+    expect_eq(sc.nautilus.rules, '{["size"] = "monitor_w*0.7 monitor_h*0.8"}', "nautilus rules")
+    expect_eq(sc.nautilus.options, "", "nautilus options")
+
+    expect_eq(sc.noname.title, "\\\"", "noname title")
+    expect_eq(sc.noname.command, "\\'", "noname command")
+    expect_eq(sc.noname.rules, "{}", "noname rules")
+    expect_eq(sc.noname.options, "cover lazy special ", "noname options")
+
+    expect_eq(sc.weird.title, " a program with ' a weird ' name", "weird title")
+    expect_eq(sc.weird.command, "a \"command with\" \\'a weird\\' format", "weird command")
+    expect_eq(sc.weird.rules, "{}", "weird rules")
+    expect_eq(sc.weird.options, "show hide ", "weird options")
+
+    local function sorted(t)
+        local copy = { table.unpack(t) }
+        table.sort(copy)
+        return table.concat(copy, ",")
+    end
+
+    expect_eq(sorted(groups.one), "nautilus,noname", "group one")
+    expect_eq(sorted(groups.two), "btop,weird", "group two")
+    expect_eq(sorted(groups.three), "btop,noname", "group three")
 end)
 
 local failed = 0
