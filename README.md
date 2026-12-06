@@ -13,7 +13,7 @@ flexible way.
 ## Features
 
 * Scratchpads are part of your current workspace by default.
-* Can be configured in `hyprland.lua` or a dedicated configuration file.
+* Configured with lua entirely inside `hyprland.lua`.
 * Makes special workspace scratchpads simpler to set up.
 * Many options to easily tweak behaviour of scratchpads.
 * Event listeners to automate scratchpad management.
@@ -66,7 +66,7 @@ hsc.setup({
         -- Mandatory fields
         command = "HYPRLAND_EXEC_COMMAND",
 
-        -- One of title or class is manatory, title takes priority
+        -- One of title or class is mandatory, title takes priority
         title = "CLIENT_TITLE",
         class = "CLIENT_CLASS",
 
@@ -118,7 +118,7 @@ hsc.setup({
     },
 
     groups = {
-        g1 = {
+        tui = {
             "term", 
             btop = {
                 title = "btop",
@@ -133,6 +133,7 @@ hsc.setup({
 hl.bind("SUPER + T", hsc.toggle("term"))
 hl.bind("SUPER + B", hsc.toggle("btop"))
 hl.bind("SUPER + F", hsc.toggle("browser"))
+hl.bind("SUPER + g", hsc.toggle("tui"))
 ```
 
 #### Lua Helper Functions
@@ -159,11 +160,17 @@ Scratchpads can also be configured in the following way in `~/.config/hypr/hyprs
 scratchpad1 {
     command = command
 
-    title = title # Hyprland initialTitle
-    class = class # Hyprland initialClass
+    # Hyprland initialTitle
+    title = title
 
-    options = option1 option2 option3 # Scratchpad options
-    rules = rule1;rule2;rule3 # Hyprland window rules
+    # Hyprland initialClass
+    class = class
+
+    # Scratchpad options
+    options = option1 option2 option3 
+
+    # Hyprland window rules
+    rules = rule1;rule2;rule3 
 }
 
 group:group1 {
@@ -219,7 +226,7 @@ Using a configuration file can be combined with normally configured scratchpads.
 
 * `cover`: prevents the scratchpad from replacing an already active one.
 
-* `sticky`: prevents the scratchpad from being hidden by `clean`.
+* `sticky`: prevents the scratchpad from being hidden by `clean` and `spotless`.
 
 * `shiny`: prevents the scratchpad from being hidden by `spotless`.
 
