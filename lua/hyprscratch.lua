@@ -1,3 +1,6 @@
+-- Lua helper for Hyprscratch
+-- This file is not intended to be modified by users
+
 local M = {}
 
 local SEP_FIELD = "\u{2C00}"
@@ -204,27 +207,28 @@ M.hide = function(name)
     return hl.dsp.exec_cmd("hyprscratch hide " .. quote(name or ""))
 end
 
+M.menu = function()
+    return hl.dsp.exec_cmd("hyprscratch menu rofi")
+end
+
 M.cycle = function(mode)
-    if mode and mode ~= "" then
-        return hl.dsp.exec_cmd("hyprscratch cycle " .. quote(mode))
-    end
-    return hl.dsp.exec_cmd("hyprscratch cycle")
+    return hl.dsp.exec_cmd("hyprscratch cycle " .. (mode or ""))
 end
 
 M.previous = function(action)
-    if action and action ~= "" then
-        return hl.dsp.exec_cmd("hyprscratch previous " .. quote(action))
-    end
-    return hl.dsp.exec_cmd("hyprscratch previous")
-end
-
-
-M.reload = function()
-    reload()
+    return hl.dsp.exec_cmd("hyprscratch previous " .. (action or ""))
 end
 
 M.hide_all = function()
     return hl.dsp.exec_cmd("hyprscratch hide-all")
+end
+
+M.kill_all = function()
+    return hl.dsp.exec_cmd("hyprscratch kill-all")
+end
+
+M.reload = function()
+    reload()
 end
 
 hl.on("hyprland.start", init)
