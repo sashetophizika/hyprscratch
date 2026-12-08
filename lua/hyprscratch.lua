@@ -151,18 +151,6 @@ local function validate_config(cfg)
     return false
 end
 
-function M.setup(cfg)
-    if validate_config(cfg) then
-        return
-    end
-
-    config.daemon = cfg.daemon or {}
-    config.scratchpads = cfg.scratchpads or {}
-    config.groups = cfg.groups or {}
-    config.global_options = cfg.global_options or {}
-    config.global_rules = cfg.global_rules or {}
-end
-
 local function init()
     local d = config.daemon
     hl.dispatch(hl.dsp.exec_cmd("hyprscratch init " .. daemon_opts(d)))
@@ -193,6 +181,26 @@ local function reload()
     local groups_str = table.concat(groups, SEP_GROUP)
     hl.dispatch(hl.dsp.exec_cmd(
         "hyprscratch populate " .. quote(scratchpads_str .. SEP_SECTION .. groups_str)))
+end
+
+
+local hooked = false
+function M.setup(cfg)
+    if validate_config(cfg) then
+        return
+    end
+
+    config.daemon = cfg.daemon or {}
+    config.scratchpads = cfg.scratchpads or {}
+    config.groups = cfg.groups or {}
+    config.global_options = cfg.global_options or {}
+    config.global_rules = cfg.global_rules or {}
+
+    if not hooked then
+        hl.on("hyprland.start", init)
+        hl.on("config.reloaded", reload)
+        hooked = true
+    end
 end
 
 M.toggle = function(name)
@@ -230,8 +238,5 @@ end
 M.reload = function()
     reload()
 end
-
-hl.on("hyprland.start", init)
-hl.on("config.reloaded", reload)
 
 return M

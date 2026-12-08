@@ -50,7 +50,7 @@ local function split(s, sep)
 end
 
 local function new_env()
-    local calls = { exec = {}, dispatched = {}, handlers = {} }
+    local calls = { exec = {}, dispatched = {}, handlers = {}, registrations = {} }
 
     _G.hl = {
         dsp = {
@@ -64,6 +64,7 @@ local function new_env()
         end,
         on = function(event, cb)
             calls.handlers[event] = cb
+            calls.registrations[event] = (calls.registrations[event] or 0) + 1
         end,
     }
 
@@ -136,10 +137,25 @@ local function load(path)
     return calls.dispatched[1]
 end
 
-test("start handlers", function()
+test("require is pure", function()
     local _, calls = new_env()
+    expect_eq(next(calls.handlers), nil, "handlers registered on require")
+    expect_eq(next(calls.registrations), nil, "on() called on require")
+end)
+
+test("setup registers handlers", function()
+    local helper, calls = new_env()
+    helper.setup({})
     expect_eq(type(calls.handlers["hyprland.start"]), "function", "hyprland.start")
     expect_eq(type(calls.handlers["config.reloaded"]), "function", "config.reloaded")
+end)
+
+test("setup registers handlers once", function()
+    local helper, calls = new_env()
+    helper.setup({})
+    helper.setup({})
+    expect_eq(calls.registrations["hyprland.start"], 1, "hyprland.start registrations")
+    expect_eq(calls.registrations["config.reloaded"], 1, "config.reloaded registrations")
 end)
 
 test("init true options", function()
@@ -168,7 +184,8 @@ test("init false options", function()
 end)
 
 test("reload empty", function()
-    local _, calls = new_env()
+    local helper, calls = new_env()
+    helper.setup({})
     calls.handlers["config.reloaded"]()
     expect_eq(populate_message(calls.dispatched[1]), SEP_SECTION, "payload")
 end)
