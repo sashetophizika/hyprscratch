@@ -265,7 +265,6 @@ fn handle_manual(mut data: RequestData) -> Result<()> {
 
 fn handle_reload(data: RequestData) -> Result<()> {
     data.config.reload(data.get_config_path())?;
-    spawn(reload_lua);
 
     make_workspaces_persistent(data.config)?;
     if data.state.options.eager {
@@ -452,7 +451,7 @@ fn get_listener(socket_path: Option<&str>) -> Result<UnixListener> {
     Ok(listener)
 }
 
-fn reload_lua() {
+pub fn reload_lua() {
     match Dispatchers::reload_lua() {
         Ok(_) => log("Hyprland Lua config loaded".into(), Info),
         Err(e) => log(format!("Hyprland Lua config not found: {e}"), Info),
