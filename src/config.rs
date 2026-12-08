@@ -1,3 +1,4 @@
+use crate::daemon::reload_lua;
 use crate::error::Result;
 use crate::logs::*;
 use crate::scratchpad::Rules::Legacy;
@@ -11,6 +12,7 @@ use std::ffi::OsStr;
 use std::fs::File;
 use std::io::prelude::*;
 use std::path::Path;
+use std::thread::spawn;
 
 type Scratchpads = HashMap<String, Scratchpad>;
 type Groups = HashMap<String, Vec<Scratchpad>>;
@@ -326,6 +328,7 @@ impl Config {
 
         new_config.cache = ConfigCache::new(&new_config.scratchpads);
         *self = new_config;
+        spawn(reload_lua);
         Ok(())
     }
 
@@ -451,6 +454,10 @@ fn get_config_data(config_files: &[String]) -> Result<ConfigData> {
         } else if ext == "lua" {
             parse_config(&content, parent, true)?
         } else {
+            log(
+                "Use of a .conf file is deprecated, migrate to a lua setup".into(),
+                Warn,
+            );
             parse_hyprlang(&content)?
         };
 
@@ -639,6 +646,10 @@ fn parse_config(config: &str, parent: &Path, is_lua: bool) -> Result<ConfigData>
     let mut config_data = ConfigData::new();
 
     let lines = get_lines_with("hyprscratch ", config, is_lua);
+    if !lines.is_empty() {
+        log("Use of hyprscratch commands in hyprland.lua is deprecated, migrate to using the lua helper".into(), Warn);
+    }
+
     for line in lines {
         config_data.add_to_config(&split_args(&line));
     }
