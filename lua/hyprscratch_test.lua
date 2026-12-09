@@ -295,7 +295,7 @@ test("toggle no dispatch", function()
     expect_eq(#calls.dispatched, 0, "dispatch count")
 end)
 
-test("toggle fomatting", function()
+test("toggle formatting", function()
     local helper = new_env()
     expect_eq(helper.toggle("it's").cmd, "hyprscratch toggle 'it'\\''s'", "toggle quote")
 end)

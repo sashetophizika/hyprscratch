@@ -370,7 +370,7 @@ fn handle_populate(data: RequestData) -> Result<()> {
     let (sc_data, g_data) = match data.msg.split_once('\u{2C03}') {
         Some(data) => data,
         None => {
-            log("Populate recieved malformed data".into(), Warn);
+            log("Populate received malformed data".into(), Warn);
             return Ok(());
         }
     };
