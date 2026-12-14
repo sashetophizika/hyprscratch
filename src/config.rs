@@ -314,7 +314,11 @@ impl Config {
             .collect();
 
         if let Some(g) = self.groups.get_mut(name) {
-            g.extend(scratchpads);
+            for sc in scratchpads {
+                if !g.contains(&sc) {
+                    g.push(sc);
+                }
+            }
         } else {
             self.groups.insert(name.into(), scratchpads);
         }
