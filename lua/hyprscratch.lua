@@ -156,13 +156,13 @@ local function init()
     hl.dispatch(hl.dsp.exec_cmd("hyprscratch init " .. daemon_opts(d)))
 end
 
-local function reload()
-    local scratchpads = {}
+local function parse_scratchpads(scratchpads)
     for _, name in ipairs(sort_keys(config.scratchpads)) do
         table.insert(scratchpads, payload(name, config.scratchpads[name]))
     end
+end
 
-    local groups = {}
+local function parse_groups(groups, scratchpads)
     for _, name in ipairs(sort_keys(config.groups)) do
         local group_scratchpads = {}
         for sc_name, sc in pairs(config.groups[name]) do
@@ -176,9 +176,18 @@ local function reload()
         table.insert(groups,
             name .. SEP_SCRATCHPAD .. table.concat(group_scratchpads, SEP_FIELD))
     end
+end
+
+local function reload()
+    local scratchpads = {}
+    parse_scratchpads(scratchpads)
+
+    local groups = {}
+    parse_groups(groups, scratchpads)
 
     local scratchpads_str = table.concat(scratchpads, SEP_SCRATCHPAD)
     local groups_str = table.concat(groups, SEP_GROUP)
+
     hl.dispatch(hl.dsp.exec_cmd(
         "hyprscratch populate " .. quote(scratchpads_str .. SEP_SECTION .. groups_str)))
 end
