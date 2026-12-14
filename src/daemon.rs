@@ -145,7 +145,7 @@ fn trigger_action(sc: &mut Scratchpad, data: &mut RequestData) -> Result<()> {
 }
 
 fn handle_scratchpad(data: &mut RequestData) -> Result<()> {
-    let mut sc = match data.config.scratchpads.get_mut(data.msg.as_str()) {
+    let mut sc = match data.config.scratchpads.get_mut(&data.msg) {
         Some(sc) => sc.clone(),
         None => {
             log(format!("Scratchpad '{}' not found", data.msg), Warn);
@@ -221,6 +221,10 @@ fn handle_call(mut data: RequestData) -> Result<()> {
             Warn,
         );
         return Ok(());
+    }
+
+    if data.config.groups.contains_key(&data.msg) {
+        return handle_group(&mut data);
     }
 
     if let Some(("group", name)) = data.msg.split_once(":") {
