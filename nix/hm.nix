@@ -5,18 +5,26 @@ self: {
   ...
 }: let
   inherit (lib.modules) mkIf;
-  inherit (lib.options) mkOption mkEnableOption literalExpression;
-  inherit (lib.hm.generators) toHyprconf;
-  inherit (lib.meta) getExe;
-  inherit
-    (lib.types)
-    package
-    either
-    str
-    attrsOf
-    ;
+  inherit (lib.options) mkOption mkEnableOption literalExpression mergeOneOption;
+  inherit (lib.generators) toLua;
+  inherit (lib.types) attrsOf package;
 
   cfg = config.programs.hyprscratch;
+
+  luaValue = lib.types.mkOptionType {
+    name = "luaValue";
+    description = "Lua-serializable value";
+    check = value:
+      value == null
+      || builtins.isBool value
+      || builtins.isInt value
+      || builtins.isFloat value
+      || builtins.isString value
+      || builtins.isPath value
+      || (builtins.isList value && builtins.all luaValue.check value)
+      || (builtins.isAttrs value && builtins.all luaValue.check (builtins.attrValues value));
+    merge = mergeOneOption;
+  };
 in {
   options.programs.hyprscratch = {
     enable = mkEnableOption "hyprscratch";
@@ -33,29 +41,40 @@ in {
     };
 
     settings = mkOption {
-      type = attrsOf (either str (attrsOf str));
+      type = attrsOf luaValue;
       default = {};
       description = ''
-        Hyprscratch configuration written in Nix.
+        Hyprscratch configuration passed to `hsc.setup` in `hyprland.lua`.
       '';
       example = literalExpression ''
         {
-          # Optional globals that apply to all scratchpads
-          daemon_options = "clean";
-          global_options = "special";
-          global_rules = "size 90% 90%";
-
-          name = {
-              # Mandatory fields
-              command = "command";
-
-              # At least one is mandatory, title takes priority
-              title = "title";
-              class = "class";
-
-              # Optional fields
-              options = "option1 option2 option3";
-              rules = "rule1;rule2;rule3";
+          daemon = {
+            clean = true;
+            eager = true;
+          };
+          global_options = {
+            persist = true;
+          };
+          global_rules = {
+            size = [ 1280 720 ];
+          };
+          scratchpads = {
+            btop = {
+              class = "btop";
+              command = "kitty --title btop -e btop";
+              options = {
+                cover = true;
+                sticky = true;
+              };
+              rules = {
+                size = [ "85%" "85%" ];
+              };
+            };
+          };
+          groups = {
+            tui = {
+              btop = "btop";
+            };
           };
         }
       '';
@@ -65,25 +84,14 @@ in {
   config = mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    systemd.user.services.hyprscratch = {
-      Install.WantedBy = ["hyprland-session.target"];
+    xdg.configFile = {
+      "hypr/hyprscratch.lua".source = ../lua/hyprscratch.lua;
 
-      Unit = {
-        Description = "Hyprscratch: Improved scratchpad functionality for Hyprland";
-        PartOf = ["hyprland-session.target"];
-        After = ["hyprland-session.target"];
-      };
+      "hypr/hyprscratch-config.lua".text = ''
+        local hsc = require("hyprscratch")
 
-      Service = {
-        Type = "simple";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        ExecStart = "${getExe cfg.package} init";
-      };
-    };
-
-    xdg.configFile."hypr/hyprscratch.conf" = mkIf (cfg.settings != {}) {
-      text = toHyprconf {attrs = cfg.settings;};
+        hsc.setup(${toLua {} cfg.settings})
+      '';
     };
   };
 }

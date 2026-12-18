@@ -14,6 +14,10 @@ in
 
     doCheck = false;
 
+    postInstall = ''
+      install -Dm644 ${../lua/hyprscratch.lua} $out/share/hyprscratch/hyprscratch.lua
+    '';
+
     meta = {
       description = "Improved scratchpad functionality for Hyprland";
       homepage = "https://github.com/sashetophizika/hyprscratch";
