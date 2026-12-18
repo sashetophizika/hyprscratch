@@ -73,15 +73,11 @@ hl.bind("SUPER + T", hsc.toggle("btop"))
 hl.bind("SUPER + G", hsc.toggle("tui"))
 ```
 
-The Lua helper starts the daemon on `hyprland.start`, so the Home Manager module
-does not install a systemd service.
-
 ### Non-Home-Manager
 
 The package installs the Lua helper to
 `$out/share/hyprscratch/hyprscratch.lua`. Install it as
-`~/.config/hypr/hyprscratch.lua`, then call `hsc.setup({...})` from
-`hyprland.lua` as described in the [main README](../README.md).
+`~/.config/hypr/hyprscratch.lua`, then follow the [main README](../README.md) for configuration. 
 
 ### Non-NixOS
 
