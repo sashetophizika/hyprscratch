@@ -18,7 +18,7 @@ use std::time::Duration;
 type ConfigMutex = Arc<RwLock<Config>>;
 
 fn moved_to_active(active: &Workspace, workspace_name: &str) -> bool {
-    workspace_name == active.name
+    workspace_name == active.selector()
 }
 
 fn parse_moved_window(data: &str) -> Option<(String, &str)> {

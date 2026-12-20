@@ -17,8 +17,8 @@ impl HyprlandState {
     fn new(title: &str, name: &str) -> Result<HyprlandState> {
         let mut monitors = HashMap::new();
         Monitors::get()?.into_iter().for_each(|x| {
-            monitors.insert(x.name.clone(), x.active_workspace.name.clone());
-            monitors.insert(x.id.to_string(), x.active_workspace.name.clone());
+            monitors.insert(x.name.clone(), x.active_workspace.selector().into());
+            monitors.insert(x.id.to_string(), x.active_workspace.selector().into());
         });
 
         let active_workspace = Workspace::get_active()?;
@@ -194,7 +194,9 @@ impl Scratchpad {
         let first_title = &state.clients_with_title[0];
         move_to_special(first_title, &state.special_workspace);
 
-        if !self.options.hide && first_title.workspace.name == state.active_workspace.name {
+        if !self.options.hide
+            && first_title.workspace.selector() == state.active_workspace.selector()
+        {
             state.toggle_special()?;
         }
         Ok(())
@@ -240,12 +242,12 @@ impl Scratchpad {
     fn get_workspace_name(&self, state: &HyprlandState) -> String {
         let monitor = match &self.options.monitor {
             Some(m) => m,
-            None => return state.active_workspace.name.clone(),
+            None => return state.active_workspace.selector().into(),
         };
 
         state.monitors.get(monitor).cloned().unwrap_or_else(|| {
             log(format!("Monitor {monitor} not found"), Warn);
-            state.active_workspace.name.clone()
+            state.active_workspace.selector().into()
         })
     }
 
@@ -309,7 +311,7 @@ impl Scratchpad {
 
         if let Some(ac) = &state.active_client {
             if !self.matches_client(ac)
-                && ac.workspace.name == state.active_workspace.name
+                && ac.workspace.selector() == state.active_workspace.selector()
                 && ac.floating
             {
                 auto_hide(ac, titles);
@@ -322,9 +324,9 @@ impl Scratchpad {
             state
                 .monitors
                 .values()
-                .any(|name| *name == client.workspace.name)
+                .any(|name| name == client.workspace.selector())
         } else {
-            state.active_workspace.name == client.workspace.name
+            state.active_workspace.selector() == client.workspace.selector()
         }
     }
 

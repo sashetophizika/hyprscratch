@@ -35,10 +35,22 @@ impl fmt::Display for WorkspaceId {
 pub struct Workspace {
     #[serde(default)]
     pub id: WorkspaceId,
+    #[serde(default)]
+    address: String,
     pub name: String,
 }
 
 impl Workspace {
+    /// Selector that identifies the workspace. Since Hyprland 0.57 this is the
+    /// address, which differs from the name when a `default_name` is set.
+    pub fn selector(&self) -> &str {
+        if self.address.is_empty() {
+            &self.name
+        } else {
+            &self.address
+        }
+    }
+
     pub fn get_active() -> Result<Workspace> {
         query("activeworkspace")
     }
