@@ -31,7 +31,7 @@ impl fmt::Display for WindowIdentifier<'_> {
 pub enum WorkspaceIdentifier<'a> {
     Id(i32),
     Relative(i32),
-    Name(&'a str),
+    Selector(&'a str),
     Special(Option<&'a str>),
 }
 
@@ -42,7 +42,7 @@ impl fmt::Display for WorkspaceIdentifier<'_> {
             WorkspaceIdentifier::Relative(offset) => {
                 write!(f, "e{offset:+}")
             }
-            WorkspaceIdentifier::Name(name) => write!(f, "{name}"),
+            WorkspaceIdentifier::Selector(selector) => write!(f, "{selector}"),
             WorkspaceIdentifier::Special(Some(name)) => write!(f, "special:{name}"),
             WorkspaceIdentifier::Special(None) => write!(f, "special"),
         }

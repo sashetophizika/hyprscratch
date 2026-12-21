@@ -17,14 +17,14 @@ use std::time::Duration;
 
 type ConfigMutex = Arc<RwLock<Config>>;
 
-fn moved_to_active(active: &Workspace, workspace_name: &str) -> bool {
-    workspace_name == active.selector()
+fn moved_to_active(active: &Workspace, workspace_address: &str) -> bool {
+    workspace_address == active.selector()
 }
 
 fn parse_moved_window(data: &str) -> Option<(String, &str)> {
     let mut fields = data.splitn(3, ',');
     let address = fields.next()?;
-    let workspace_name = fields.next()?;
+    let workspace_address = fields.next()?;
 
     let address = if address.starts_with("0x") {
         address.to_string()
@@ -32,7 +32,7 @@ fn parse_moved_window(data: &str) -> Option<(String, &str)> {
         format!("0x{address}")
     };
 
-    Some((address, workspace_name))
+    Some((address, workspace_address))
 }
 
 fn handle_vanish(data: &str, config: &ConfigMutex) {
@@ -43,14 +43,14 @@ fn handle_vanish(data: &str, config: &ConfigMutex) {
         return;
     }
 
-    let Some((address, workspace_name)) = parse_moved_window(data) else {
+    let Some((address, workspace_address)) = parse_moved_window(data) else {
         return;
     };
 
     if let (Ok(clients), Ok(active)) = (Clients::get(), Workspace::get_active()) {
         clients
             .iter()
-            .filter(|cl| cl.address == address && !moved_to_active(&active, workspace_name))
+            .filter(|cl| cl.address == address && !moved_to_active(&active, workspace_address))
             .filter(|cl| is_known(ephemeral_titles, cl))
             .for_each(|cl| {
                 Dispatchers::close_window(WindowIdentifier::Address(cl.address.clone()))
