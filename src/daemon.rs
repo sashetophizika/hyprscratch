@@ -637,7 +637,7 @@ mod tests {
                     assert_eq!(clients_with_title.len(), 0);
                 } else {
                     assert_eq!(clients_with_title.len(), 1);
-                    assert_eq!(&clients_with_title[0].workspace.name, workspace);
+                    assert_eq!(&clients_with_title[0].workspace.selector(), workspace);
                 }
             });
     }
@@ -668,10 +668,10 @@ mod tests {
                 "alacritty --title test_nonfloating".to_string(),
             ],
             expected_workspace: [
-                active_workspace.name.clone(),
+                active_workspace.selector().to_string(),
                 "special:test_normal".to_string(),
                 "special:test_special".to_string(),
-                active_workspace.name,
+                active_workspace.selector().to_string(),
             ],
         };
 
@@ -711,9 +711,9 @@ mod tests {
                 "[float; size monitor_w*0.3 monitor_h*0.3; move 0 0] alacritty --title test_normal".to_string(),
             ],
             expected_workspace: [
-                active_workspace.name.clone(),
-                active_workspace.name.clone(),
-                active_workspace.name,
+                active_workspace.selector().to_string(),
+                active_workspace.selector().to_string(),
+                active_workspace.selector().to_string(),
                 "special:test_normal".to_string(),
             ],
         };
@@ -761,7 +761,7 @@ mod tests {
                 "[float; size monitor_w*0.3 monitor_h*0.3; move 0 monitor_h*0.3] alacritty --title test_ephemeral".to_string(),
             ],
             expected_workspace: [
-                active_workspace.name.clone(),
+                active_workspace.selector().to_string(),
                 (as_number(active_workspace.id).unwrap() + 1).to_string(),
                 "special:test_normal".to_string(),
                 "none".into(),

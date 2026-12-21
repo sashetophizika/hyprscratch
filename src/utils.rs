@@ -126,13 +126,13 @@ pub fn auto_hide(cl: &Client, title_map: &HashMap<String, String>) {
 }
 
 pub fn hide_special(cl: &Client) {
-    if let Some(("special", workspace)) = cl.workspace.name.split_once(":") {
+    if let Some(("special", workspace)) = cl.workspace.selector().split_once(":") {
         Dispatchers::toggle_special_workspace(Some(workspace.into())).log_err(file!(), line!());
     }
 }
 
 pub fn is_on_special(cl: &Client) -> bool {
-    cl.workspace.name.starts_with("special:")
+    cl.workspace.selector().starts_with("special:")
 }
 
 pub fn move_floating(titles: &HashMap<String, String>) -> Result<()> {
@@ -304,8 +304,8 @@ mod tests {
                 "[float; size monitor_w*0.3 monitor_h*0.3; move monitor_w*0.3 0] alacritty --title test_scratchpad_move".to_string(),
             ],
             expected_workspace: [
-                active_workspace.name.clone(),
-                active_workspace.name,
+                active_workspace.selector().to_string(),
+                active_workspace.selector().to_string(),
                 "special:test_scratchpad_move".to_string(),
             ],
             spawned: [1; 3],
@@ -349,7 +349,7 @@ mod tests {
                     .collect();
 
                 assert_eq!(clients_with_title.len(), 1);
-                assert_eq!(&clients_with_title[0].workspace.name, workspace);
+                assert_eq!(&clients_with_title[0].workspace.selector(), workspace);
             });
 
         sleep(Duration::from_millis(500));
@@ -423,7 +423,7 @@ mod tests {
 
                 assert_eq!(clients_with_title.len(), spawned);
                 if spawned == 1 {
-                    assert_eq!(&clients_with_title[0].workspace.name, workspace);
+                    assert_eq!(&clients_with_title[0].workspace.selector(), workspace);
                 }
             });
     }
